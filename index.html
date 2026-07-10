@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Recipe → Grams &amp; Cost</title>
+<style>
+  :root{
+    --bg:#faf8f5;
+    --card:#ffffff;
+    --ink:#2b2620;
+    --ink-soft:#6b6357;
+    --line:#e6e0d6;
+    --accent:#a3462f;
+    --accent-soft:#f4e6e1;
+    --good:#3f6e4e;
+    --good-soft:#e9f2ea;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:20px 16px 80px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+  header{margin-bottom:20px;}
+  h1{font-size:22px;margin:0 0 4px;}
+  .sub{color:var(--ink-soft);font-size:14px;line-height:1.5;margin:0;}
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px;
+    margin-bottom:16px;
+  }
+  .card h2{font-size:15px;margin:0 0 12px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-soft);}
+  label{display:block;font-size:13px;color:var(--ink-soft);margin-bottom:4px;}
+  input[type=text], input[type=number]{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:16px;
+    background:#fff;
+    color:var(--ink);
+  }
+  .recipe-meta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:4px;}
+  .recipe-meta > div{flex:1;min-width:140px;}
+  table{width:100%;border-collapse:collapse;}
+  th{
+    text-align:left;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    color:var(--ink-soft);
+    padding:6px 6px;
+    border-bottom:1px solid var(--line);
+  }
+  td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  td input{padding:8px;font-size:15px;}
+  .col-name{width:26%;}
+  .col-qty{width:12%;}
+  .col-unit{width:14%;}
+  .col-grams{width:14%;}
+  .col-cost{width:14%;}
+  .col-del{width:8%;text-align:center;}
+  select{
+    width:100%;
+    padding:8px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:15px;
+    background:#fff;
+    color:var(--ink);
+  }
+  .grams-out{
+    font-weight:600;
+    color:var(--accent);
+    font-size:15px;
+  }
+  .cost-out{
+    font-weight:600;
+    color:var(--good);
+    font-size:15px;
+  }
+  .del-btn{
+    background:none;
+    border:none;
+    color:#b3392a;
+    font-size:20px;
+    cursor:pointer;
+    line-height:1;
+    padding:4px;
+  }
+  .add-row-btn{
+    margin-top:12px;
+    background:var(--accent-soft);
+    color:var(--accent);
+    border:none;
+    border-radius:8px;
+    padding:10px 16px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    width:100%;
+  }
+  .save-btn{
+    margin-top:12px;
+    background:var(--accent);
+    color:#fff;
+    border:none;
+    border-radius:8px;
+    padding:12px 16px;
+    font-size:15px;
+    font-weight:600;
+    cursor:pointer;
+    width:100%;
+  }
+  .saved-list{display:flex;flex-direction:column;gap:8px;}
+  .saved-item{
+    display:flex;
+    align-items:stretch;
+    border:1px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+  }
+  .saved-item .load{
+    flex:1;
+    text-align:left;
+    background:none;
+    border:none;
+    padding:14px;
+    font-size:16px;
+    font-weight:600;
+    color:var(--ink);
+    cursor:pointer;
+  }
+  .saved-item .load:active{background:var(--accent-soft);}
+  .saved-item .remove{
+    background:none;
+    border:none;
+    border-left:1px solid var(--line);
+    color:#b3392a;
+    font-size:22px;
+    line-height:1;
+    padding:0 18px;
+    cursor:pointer;
+  }
+  .summary{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .summary-box{
+    flex:1;
+    min-width:140px;
+    background:var(--good-soft);
+    border-radius:10px;
+    padding:14px;
+    text-align:center;
+  }
+  .summary-box.warn{background:var(--accent-soft);}
+  .summary-box .label{font-size:12px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.03em;margin-bottom:4px;}
+  .summary-box .value{font-size:22px;font-weight:700;}
+  .summary-box.warn .value{color:var(--accent);}
+  .summary-box .value.good{color:var(--good);}
+  .note{
+    font-size:13px;
+    color:var(--ink-soft);
+    line-height:1.6;
+    background:#fdf6ee;
+    border:1px dashed #dcc9a8;
+    border-radius:10px;
+    padding:12px 14px;
+    margin-top:6px;
+  }
+  .conv-ref{
+    font-size:12px;
+    color:var(--ink-soft);
+    line-height:1.8;
+  }
+  .conv-ref b{color:var(--ink);}
+  .price-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;}
+  .price-row > div{flex:1;min-width:150px;}
+  .margin-select{margin-top:10px;}
+  @media (max-width:520px){
+    .col-unit{width:20%;}
+    th, td{font-size:13px;}
+    td input{font-size:14px;padding:6px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Recipe → Grams &amp; Cost Calculator</h1>
+    <p class="sub">Start typing a recipe name below — common dishes will suggest a basic ingredient list you can adjust. Or just add your own ingredients from scratch, in whatever units you already use (cups, tsp, tbsp). This converts everything to grams for a <b>1kg batch</b> and works out cost so you can price properly. Gram amounts are a starting point — taste-test and adjust after making it once.</p>
+  </header>
+
+  <div class="card">
+    <h2>Recipe Name</h2>
+    <input type="text" id="recipeName" list="recipeSuggestions" placeholder="e.g. Chicken Biryani" oninput="handleRecipeInput()" />
+    <datalist id="recipeSuggestions"></datalist>
+    <div class="note" id="templateNote" style="display:none;"></div>
+    <button class="save-btn" onclick="saveRecipe()">Save recipe</button>
+  </div>
+
+  <div class="card" id="savedCard" style="display:none;">
+    <h2>Saved Recipes</h2>
+    <div class="saved-list" id="savedList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Ingredients</h2>
+    <table>
+      <thead>
+        <tr>
+          <th class="col-name">Ingredient</th>
+          <th class="col-qty">Amount</th>
+          <th class="col-unit">Unit</th>
+          <th class="col-grams">Grams</th>
+          <th class="col-cost">Cost ($)</th>
+          <th class="col-del"></th>
+        </tr>
+      </thead>
+      <tbody id="ingredientBody"></tbody>
+    </table>
+    <button class="add-row-btn" onclick="addRow()">+ Add ingredient</button>
+  </div>
+
+  <div class="card">
+    <h2>Batch &amp; Pricing</h2>
+    <div class="summary">
+      <div class="summary-box">
+        <div class="label">Total weight</div>
+        <div class="value" id="totalGrams">0 g</div>
+      </div>
+      <div class="summary-box" id="scaleBox">
+        <div class="label">Scale to 1kg</div>
+        <div class="value" id="scaleFactor">—</div>
+      </div>
+      <div class="summary-box warn">
+        <div class="label">Total cost</div>
+        <div class="value" id="totalCost">$0.00</div>
+      </div>
+    </div>
+    <div class="note" id="scaleNote">Add ingredients above to see scaling to a 1kg batch.</div>
+
+    <div class="margin-select">
+      <label for="marginInput">Selling price for this 1kg batch ($) — optional, to check your margin</label>
+      <input type="number" id="marginInput" placeholder="e.g. 25.00" step="0.01" oninput="calculate()" />
+      <div class="note" id="marginNote" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Quick Conversion Reference</h2>
+    <div class="conv-ref">
+      <div><b>1 tsp</b> ≈ 5 g (water-like) · 4–5 g (spices/herbs)</div>
+      <div><b>1 tbsp</b> ≈ 15 g (water-like) · 12–14 g (butter/oil)</div>
+      <div><b>1 cup</b> ≈ 240 g (water) · 200 g (sugar) · 120 g (flour) · 225 g (butter) — varies by ingredient, adjust as needed</div>
+      <div><b>1 oz</b> ≈ 28 g &nbsp;·&nbsp; <b>1 lb</b> ≈ 454 g</div>
+      <div><b>1 clove garlic</b> ≈ 3 g &nbsp;·&nbsp; <b>1 medium onion</b> ≈ 150 g</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// approximate density factors (grams per unit) for common units — "each" and "clove"/"piece" left as manual grams entry
+const unitOptions = [
+  {label:"g (grams)", key:"g", toGrams:1},
+  {label:"kg", key:"kg", toGrams:1000},
+  {label:"tsp", key:"tsp", toGrams:5},
+  {label:"tbsp", key:"tbsp", toGrams:15},
+  {label:"cup", key:"cup", toGrams:200},
+  {label:"oz", key:"oz", toGrams:28.35},
+  {label:"lb", key:"lb", toGrams:453.6},
+  {label:"ml", key:"ml", toGrams:1},
+  {label:"each/piece", key:"each", toGrams:1} // user enters grams directly as "amount" when using this
+];
+
+let rowCount = 0;
+
+// starter templates — common dishes with typical base ingredients.
+// quantities are rough starting points for a "family size" batch; user adjusts freely.
+// unit keys must match unitOptions above: g, kg, tsp, tbsp, cup, oz, lb, ml, each
+const recipeTemplates = {
+  "chicken biryani": [
+    {name:"Basmati rice", qty:3, unit:"cup"},
+    {name:"Chicken (bone-in)", qty:2, unit:"lb"},
+    {name:"Yogurt", qty:1, unit:"cup"},
+    {name:"Onion (fried)", qty:2, unit:"each"},
+    {name:"Shan/biryani masala", qty:4, unit:"tbsp"},
+    {name:"Oil or ghee", qty:0.5, unit:"cup"},
+    {name:"Garlic paste", qty:1, unit:"tbsp"},
+    {name:"Ginger paste", qty:1, unit:"tbsp"},
+    {name:"Tomato", qty:2, unit:"each"},
+    {name:"Green chili", qty:4, unit:"each"},
+    {name:"Salt", qty:1, unit:"tbsp"}
+  ],
+  "chicken karahi": [
+    {name:"Chicken (bone-in)", qty:2, unit:"lb"},
+    {name:"Tomato", qty:4, unit:"each"},
+    {name:"Ginger garlic paste", qty:2, unit:"tbsp"},
+    {name:"Oil", qty:0.5, unit:"cup"},
+    {name:"Green chili", qty:5, unit:"each"},
+    {name:"Coriander (fresh)", qty:0.25, unit:"cup"},
+    {name:"Red chili powder", qty:1, unit:"tbsp"},
+    {name:"Salt", qty:1, unit:"tsp"}
+  ],
+  "beef nihari": [
+    {name:"Beef shank", qty:2, unit:"lb"},
+    {name:"Wheat flour (for thickening)", qty:0.25, unit:"cup"},
+    {name:"Oil", qty:0.5, unit:"cup"},
+    {name:"Nihari masala", qty:4, unit:"tbsp"},
+    {name:"Ginger garlic paste", qty:2, unit:"tbsp"},
+    {name:"Onion", qty:1, unit:"each"},
+    {name:"Salt", qty:1, unit:"tbsp"}
+  ],
+  "beef bacon onion jam": [
+    {name:"Beef navel (bacon-cut)", qty:1, unit:"lb"},
+    {name:"Onion", qty:3, unit:"each"},
+    {name:"Brown sugar", qty:0.25, unit:"cup"},
+    {name:"Apple cider vinegar", qty:2, unit:"tbsp"},
+    {name:"Black pepper", qty:1, unit:"tsp"},
+    {name:"Salt", qty:1, unit:"tsp"}
+  ],
+  "seekh kebab": [
+    {name:"Ground beef", qty:2, unit:"lb"},
+    {name:"Onion", qty:1, unit:"each"},
+    {name:"Ginger garlic paste", qty:1, unit:"tbsp"},
+    {name:"Green chili", qty:3, unit:"each"},
+    {name:"Coriander (fresh)", qty:0.25, unit:"cup"},
+    {name:"Garam masala", qty:1, unit:"tbsp"},
+    {name:"Red chili powder", qty:1, unit:"tsp"},
+    {name:"Salt", qty:1, unit:"tsp"}
+  ],
+  "daal": [
+    {name:"Lentils (daal)", qty:2, unit:"cup"},
+    {name:"Onion", qty:1, unit:"each"},
+    {name:"Tomato", qty:2, unit:"each"},
+    {name:"Ginger garlic paste", qty:1, unit:"tbsp"},
+    {name:"Oil or ghee", qty:3, unit:"tbsp"},
+    {name:"Turmeric", qty:1, unit:"tsp"},
+    {name:"Cumin seeds", qty:1, unit:"tsp"},
+    {name:"Salt", qty:1, unit:"tsp"}
+  ]
+};
+
+function handleRecipeInput(){
+  const input = document.getElementById("recipeName");
+  const note = document.getElementById("templateNote");
+  const typed = input.value.trim().toLowerCase();
+  const match = recipeTemplates[typed];
+
+  if(match){
+    note.style.display = "block";
+    note.innerHTML = `Found a starting template for <b>${input.value}</b> — filled in the basics below. Adjust quantities, delete what you don't use, and add anything missing. <button onclick="applyTemplate('${typed}')" style="margin-left:8px;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">Use this template</button>`;
+  } else {
+    note.style.display = "none";
+  }
+}
+
+function applyTemplate(key){
+  const template = recipeTemplates[key];
+  if(!template) return;
+  // clear existing rows
+  document.getElementById("ingredientBody").innerHTML = "";
+  template.forEach(ing => addRow(ing.name, ing.qty, ing.unit, ""));
+  document.getElementById("templateNote").style.display = "none";
+  calculate();
+}
+
+// populate datalist for autocomplete hints
+(function populateSuggestions(){
+  const list = document.getElementById("recipeSuggestions");
+  Object.keys(recipeTemplates).forEach(name => {
+    const opt = document.createElement("option");
+    opt.value = name.replace(/\b\w/g, c => c.toUpperCase());
+    list.appendChild(opt);
+  });
+})();
+
+function unitSelectHTML(selected){
+  return unitOptions.map(u => `<option value="${u.key}" ${u.key===selected?'selected':''}>${u.label}</option>`).join('');
+}
+
+function addRow(name="", qty="", unit="g", cost=""){
+  rowCount++;
+  const id = "row" + rowCount;
+  const tbody = document.getElementById("ingredientBody");
+  const tr = document.createElement("tr");
+  tr.id = id;
+  tr.innerHTML = `
+    <td class="col-name"><input type="text" value="${name}" placeholder="e.g. Beef navel" oninput="calculate()"></td>
+    <td class="col-qty"><input type="number" value="${qty}" step="0.01" placeholder="0" oninput="calculate()"></td>
+    <td class="col-unit"><select onchange="calculate()">${unitSelectHTML(unit)}</select></td>
+    <td class="col-grams"><span class="grams-out">—</span></td>
+    <td class="col-cost"><input type="number" value="${cost}" step="0.01" placeholder="$0.00" oninput="calculate()"></td>
+    <td class="col-del"><button class="del-btn" onclick="deleteRow('${id}')">×</button></td>
+  `;
+  tbody.appendChild(tr);
+  calculate();
+}
+
+function deleteRow(id){
+  document.getElementById(id).remove();
+  calculate();
+}
+
+function calculate(){
+  const rows = document.querySelectorAll("#ingredientBody tr");
+  let totalGrams = 0;
+  let totalCost = 0;
+
+  rows.forEach(row => {
+    const qtyInput = row.querySelector(".col-qty input");
+    const unitSelect = row.querySelector(".col-unit select");
+    const gramsOut = row.querySelector(".grams-out");
+    const costInput = row.querySelector(".col-cost input");
+
+    const qty = parseFloat(qtyInput.value) || 0;
+    const unitKey = unitSelect.value;
+    const unitDef = unitOptions.find(u => u.key === unitKey);
+    let grams = 0;
+
+    if(unitKey === "each"){
+      grams = qty; // treat "amount" as grams directly for each/piece
+    } else {
+      grams = qty * unitDef.toGrams;
+    }
+
+    gramsOut.textContent = grams > 0 ? Math.round(grams*10)/10 + " g" : "—";
+    totalGrams += grams;
+
+    const cost = parseFloat(costInput.value) || 0;
+    totalCost += cost;
+  });
+
+  document.getElementById("totalGrams").textContent = Math.round(totalGrams*10)/10 + " g";
+  document.getElementById("totalCost").textContent = "$" + totalCost.toFixed(2);
+
+  const scaleBox = document.getElementById("scaleBox");
+  const scaleFactorEl = document.getElementById("scaleFactor");
+  const scaleNote = document.getElementById("scaleNote");
+
+  if(totalGrams > 0){
+    const factor = 1000 / totalGrams;
+    scaleFactorEl.textContent = (Math.round(factor*100)/100) + "×";
+    if(Math.abs(factor - 1) < 0.02){
+      scaleNote.textContent = "This recipe is already sized for 1kg.";
+    } else if(factor > 1){
+      scaleNote.textContent = `To make a 1kg batch, multiply every ingredient's grams by ${Math.round(factor*100)/100}.`;
+    } else {
+      scaleNote.textContent = `This recipe makes more than 1kg — multiply every ingredient's grams by ${Math.round(factor*100)/100} to scale down to exactly 1kg.`;
+    }
+  } else {
+    scaleFactorEl.textContent = "—";
+    scaleNote.textContent = "Add ingredients above to see scaling to a 1kg batch.";
+  }
+
+  // margin calc
+  const marginInput = document.getElementById("marginInput");
+  const marginNote = document.getElementById("marginNote");
+  const sellingPrice = parseFloat(marginInput.value) || 0;
+
+  if(sellingPrice > 0 && totalGrams > 0){
+    const factor = 1000 / totalGrams;
+    const scaledCost = totalCost * factor;
+    const profit = sellingPrice - scaledCost;
+    const marginPct = (profit / sellingPrice) * 100;
+    marginNote.style.display = "block";
+    marginNote.innerHTML = `Cost for a scaled 1kg batch: <b>$${scaledCost.toFixed(2)}</b> · Profit at this price: <b>$${profit.toFixed(2)}</b> (${marginPct.toFixed(0)}% margin)`;
+  } else {
+    marginNote.style.display = "none";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Persistence — save/load/delete recipes in localStorage (single device).
+// Recipes are keyed by lowercased name so re-saving the same name overwrites
+// rather than duplicating; the original-cased name is stored for display.
+// ---------------------------------------------------------------------------
+const STORAGE_KEY = "sabsKitchenRecipes";
+
+function getSavedRecipes(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch(e){ return {}; }
+}
+
+function setSavedRecipes(obj){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+}
+
+function saveRecipe(){
+  const nameInput = document.getElementById("recipeName");
+  const name = nameInput.value.trim();
+  if(!name){
+    alert("Give the recipe a name before saving.");
+    nameInput.focus();
+    return;
+  }
+
+  // read the current state straight off the ingredient rows
+  const ingredients = [];
+  document.querySelectorAll("#ingredientBody tr").forEach(row => {
+    ingredients.push({
+      name: row.querySelector(".col-name input").value,
+      qty:  row.querySelector(".col-qty input").value,
+      unit: row.querySelector(".col-unit select").value,
+      cost: row.querySelector(".col-cost input").value
+    });
+  });
+
+  const saved = getSavedRecipes();
+  saved[name.toLowerCase()] = { name, ingredients }; // overwrite if key exists
+  setSavedRecipes(saved);
+  renderSavedList();
+}
+
+function loadSavedRecipe(key){
+  const recipe = getSavedRecipes()[key];
+  if(!recipe) return;
+
+  document.getElementById("recipeName").value = recipe.name;
+  document.getElementById("templateNote").style.display = "none";
+  document.getElementById("ingredientBody").innerHTML = "";
+
+  if(recipe.ingredients.length === 0){
+    addRow(); // never leave the table with zero rows
+  } else {
+    recipe.ingredients.forEach(ing => addRow(ing.name, ing.qty, ing.unit, ing.cost));
+  }
+  calculate();
+}
+
+function deleteSavedRecipe(key, ev){
+  if(ev) ev.stopPropagation(); // don't also trigger a load
+  const saved = getSavedRecipes();
+  const label = saved[key] ? saved[key].name : key;
+  if(!confirm(`Delete "${label}"?`)) return;
+  delete saved[key];
+  setSavedRecipes(saved);
+  renderSavedList();
+}
+
+function renderSavedList(){
+  const card = document.getElementById("savedCard");
+  const list = document.getElementById("savedList");
+  const saved = getSavedRecipes();
+  const keys = Object.keys(saved).sort((a,b) => saved[a].name.localeCompare(saved[b].name));
+
+  list.innerHTML = "";
+  if(keys.length === 0){
+    card.style.display = "none";
+    return;
+  }
+  card.style.display = "block";
+
+  keys.forEach(key => {
+    const item = document.createElement("div");
+    item.className = "saved-item";
+
+    const load = document.createElement("button");
+    load.type = "button";
+    load.className = "load";
+    load.textContent = saved[key].name; // textContent — safe with quotes/apostrophes
+    load.onclick = () => loadSavedRecipe(key);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Delete " + saved[key].name);
+    remove.onclick = (ev) => deleteSavedRecipe(key, ev);
+
+    item.appendChild(load);
+    item.appendChild(remove);
+    list.appendChild(item);
+  });
+}
+
+// start with 1 blank row — template button fills the rest if a match is found
+addRow();
+renderSavedList();
+</script>
+</body>
+</html>
