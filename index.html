@@ -583,8 +583,165 @@ function renderSavedList(){
   });
 }
 
+// ---------------------------------------------------------------------------
+// One-time additive seeding.
+//
+// Ships a starter set of recipes into the saved list. Runs at most ONCE per
+// browser (guarded by a separate flag key) and is strictly APPEND-ONLY:
+//   • existing saved recipes are read first and never cleared or rewritten
+//   • a seed is added only if no recipe with that exact name already exists;
+//     on any name collision the seed is SKIPPED and the user's version is kept
+//   • the flag means a seed the user later deletes is never resurrected
+// It uses the same STORAGE_KEY and the same {name, ingredients:[…]} structure
+// as manual saves, so nothing is orphaned.
+// ---------------------------------------------------------------------------
+const SEED_FLAG_KEY = "sabsKitchenSeededV1";
+
+// MAINS get filled quantities + units (cost left blank); FUZZY items and
+// DESSERT CUPS are structure-only scaffolds — names only, qty and cost blank.
+const seedRecipes = [
+  { name: "Chicken Biryani", ingredients: [
+    { name:"Basmati rice", qty:3, unit:"cup", cost:"" },
+    { name:"Chicken (bone-in)", qty:2, unit:"lb", cost:"" },
+    { name:"Yogurt", qty:1, unit:"cup", cost:"" },
+    { name:"Fried onions", qty:2, unit:"each", cost:"" },
+    { name:"Shan biryani masala", qty:4, unit:"tbsp", cost:"" },
+    { name:"Oil or ghee", qty:0.5, unit:"cup", cost:"" },
+    { name:"Ginger-garlic paste", qty:2, unit:"tbsp", cost:"" },
+    { name:"Tomatoes", qty:2, unit:"each", cost:"" },
+    { name:"Green chili", qty:4, unit:"each", cost:"" },
+    { name:"Fresh coriander", qty:0.25, unit:"cup", cost:"" },
+    { name:"Mint", qty:0.25, unit:"cup", cost:"" },
+    { name:"Salt", qty:1, unit:"tbsp", cost:"" }
+  ]},
+  { name: "Chicken Karahi", ingredients: [
+    { name:"Chicken (bone-in)", qty:2, unit:"lb", cost:"" },
+    { name:"Tomatoes", qty:4, unit:"each", cost:"" },
+    { name:"Ginger-garlic paste", qty:2, unit:"tbsp", cost:"" },
+    { name:"Oil", qty:0.5, unit:"cup", cost:"" },
+    { name:"Green chili", qty:5, unit:"each", cost:"" },
+    { name:"Fresh coriander", qty:0.25, unit:"cup", cost:"" },
+    { name:"Shan karahi masala", qty:3, unit:"tbsp", cost:"" },
+    { name:"Salt", qty:1, unit:"tsp", cost:"" }
+  ]},
+  { name: "Veal Karahi", ingredients: [
+    { name:"Veal", qty:2, unit:"lb", cost:"" },
+    { name:"Tomatoes", qty:4, unit:"each", cost:"" },
+    { name:"Ginger-garlic paste", qty:2, unit:"tbsp", cost:"" },
+    { name:"Oil", qty:0.5, unit:"cup", cost:"" },
+    { name:"Green chili", qty:5, unit:"each", cost:"" },
+    { name:"Shan karahi masala", qty:3, unit:"tbsp", cost:"" },
+    { name:"Salt", qty:1, unit:"tsp", cost:"" }
+  ]},
+  { name: "Butter Chicken", ingredients: [
+    { name:"Chicken (boneless)", qty:2, unit:"lb", cost:"" },
+    { name:"Butter", qty:0.25, unit:"cup", cost:"" },
+    { name:"Cream", qty:0.5, unit:"cup", cost:"" },
+    { name:"Tomatoes", qty:4, unit:"each", cost:"" },
+    { name:"Ginger-garlic paste", qty:2, unit:"tbsp", cost:"" },
+    { name:"Shan butter chicken masala", qty:3, unit:"tbsp", cost:"" },
+    { name:"Oil", qty:0.25, unit:"cup", cost:"" },
+    { name:"Salt", qty:1, unit:"tsp", cost:"" }
+  ]},
+  { name: "Beef Nihari", ingredients: [
+    { name:"Beef shank", qty:2, unit:"lb", cost:"" },
+    { name:"Wheat flour (thickening)", qty:0.25, unit:"cup", cost:"" },
+    { name:"Oil", qty:0.5, unit:"cup", cost:"" },
+    { name:"Shan nihari masala", qty:4, unit:"tbsp", cost:"" },
+    { name:"Ginger-garlic paste", qty:2, unit:"tbsp", cost:"" },
+    { name:"Onion", qty:1, unit:"each", cost:"" },
+    { name:"Salt", qty:1, unit:"tbsp", cost:"" }
+  ]},
+  { name: "Beef Haleem", ingredients: [
+    { name:"Beef", qty:2, unit:"lb", cost:"" },
+    { name:"Mixed lentils", qty:1.5, unit:"cup", cost:"" },
+    { name:"Wheat/barley", qty:1, unit:"cup", cost:"" },
+    { name:"Shan haleem masala", qty:4, unit:"tbsp", cost:"" },
+    { name:"Ginger-garlic paste", qty:2, unit:"tbsp", cost:"" },
+    { name:"Fried onions", qty:1, unit:"cup", cost:"" },
+    { name:"Oil", qty:0.5, unit:"cup", cost:"" },
+    { name:"Salt", qty:1, unit:"tbsp", cost:"" }
+  ]},
+  { name: "Chicken Handi", ingredients: [
+    { name:"Chicken", qty:2, unit:"lb", cost:"" },
+    { name:"Cream", qty:0.5, unit:"cup", cost:"" },
+    { name:"Yogurt", qty:0.5, unit:"cup", cost:"" },
+    { name:"Tomatoes", qty:3, unit:"each", cost:"" },
+    { name:"Ginger-garlic paste", qty:2, unit:"tbsp", cost:"" },
+    { name:"Oil", qty:0.5, unit:"cup", cost:"" },
+    { name:"Green chili", qty:4, unit:"each", cost:"" },
+    { name:"Shan handi masala", qty:3, unit:"tbsp", cost:"" },
+    { name:"Salt", qty:1, unit:"tsp", cost:"" }
+  ]},
+  // FUZZY ITEMS — structure only: names filled, qty + cost blank
+  { name: "Bun Kabab", ingredients: [
+    { name:"Bun", qty:"", unit:"g", cost:"" },
+    { name:"Beef/chicken patty", qty:"", unit:"g", cost:"" },
+    { name:"Egg", qty:"", unit:"g", cost:"" },
+    { name:"Onion", qty:"", unit:"g", cost:"" },
+    { name:"Chutney", qty:"", unit:"g", cost:"" },
+    { name:"Oil", qty:"", unit:"g", cost:"" }
+  ]},
+  { name: "Dahi Baray", ingredients: [
+    { name:"Lentils (for bhalay)", qty:"", unit:"g", cost:"" },
+    { name:"Yogurt", qty:"", unit:"g", cost:"" },
+    { name:"Tamarind chutney", qty:"", unit:"g", cost:"" },
+    { name:"Green chutney", qty:"", unit:"g", cost:"" },
+    { name:"Chaat masala", qty:"", unit:"g", cost:"" },
+    { name:"Salt", qty:"", unit:"g", cost:"" },
+    { name:"Oil", qty:"", unit:"g", cost:"" }
+  ]},
+  { name: "Chicken Sliders", ingredients: [
+    { name:"Slider buns", qty:"", unit:"g", cost:"" },
+    { name:"Chicken patty", qty:"", unit:"g", cost:"" },
+    { name:"Cheese", qty:"", unit:"g", cost:"" },
+    { name:"Lettuce", qty:"", unit:"g", cost:"" },
+    { name:"Sauce", qty:"", unit:"g", cost:"" }
+  ]},
+  // DESSERT CUPS — blank scaffolds: names filled, qty + cost blank
+  { name: "Chocolate Vanilla Dessert Cup", ingredients: [
+    { name:"Dessert cup", qty:"", unit:"g", cost:"" },
+    { name:"Chocolate mousse", qty:"", unit:"g", cost:"" },
+    { name:"Vanilla custard", qty:"", unit:"g", cost:"" },
+    { name:"Whipped cream", qty:"", unit:"g", cost:"" },
+    { name:"Berries", qty:"", unit:"g", cost:"" },
+    { name:"Wafer roll", qty:"", unit:"g", cost:"" }
+  ]},
+  { name: "Oreo Dessert Cup", ingredients: [
+    { name:"Dessert cup", qty:"", unit:"g", cost:"" },
+    { name:"Crushed oreo", qty:"", unit:"g", cost:"" },
+    { name:"Chocolate mousse", qty:"", unit:"g", cost:"" },
+    { name:"Whipped cream", qty:"", unit:"g", cost:"" },
+    { name:"Whole oreo", qty:"", unit:"g", cost:"" }
+  ]}
+];
+
+function seedSavedRecipes(){
+  if(localStorage.getItem(SEED_FLAG_KEY)) return; // already seeded this browser
+
+  const saved = getSavedRecipes(); // read existing — never cleared
+  const added = [], skipped = [];
+
+  seedRecipes.forEach(r => {
+    const key = r.name.trim().toLowerCase(); // same key scheme as manual saves
+    if(Object.prototype.hasOwnProperty.call(saved, key)){
+      skipped.push(r.name);            // same name exists — keep hers, skip seed
+    } else {
+      saved[key] = { name: r.name, ingredients: r.ingredients }; // append only
+      added.push(r.name);
+    }
+  });
+
+  setSavedRecipes(saved);
+  localStorage.setItem(SEED_FLAG_KEY, new Date().toISOString());
+  renderSavedList();
+
+  console.log("[Sab's Kitchen] Seeded once. Added:", added, "| Skipped (name already existed):", skipped);
+}
+
 // start with 1 blank row — template button fills the rest if a match is found
 addRow();
+seedSavedRecipes(); // additive, one-time; safe no-op on every later load
 renderSavedList();
 </script>
 </body>
